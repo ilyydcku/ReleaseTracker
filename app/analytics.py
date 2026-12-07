@@ -29,7 +29,10 @@ def report(bugs, start, end, version_id=None):
 
 def make_figure(data):
     fig = Figure(figsize=(9, 6), layout='constrained', facecolor='#20242e')
-    a, b, c = fig.add_subplot(221), fig.add_subplot(222), fig.add_subplot(212)
+    grid = fig.add_gridspec(2, 2)
+    a = fig.add_subplot(grid[0, 0])
+    b = fig.add_subplot(grid[0, 1])
+    c = fig.add_subplot(grid[1, :])
     for ax in (a,b,c):
         ax.set_facecolor('#272c38')
         ax.tick_params(colors='#e5e7eb', labelsize=8)
@@ -42,6 +45,9 @@ def make_figure(data):
         ax.set_title(title, color='white', fontsize=11)
     c.plot(data['months'], data['registered'], marker='o', label='Регистрация', color='#60a5fa')
     c.plot(data['months'], data['closed'], marker='o', label='Последнее закрытие', color='#4ade80')
+    c.set_ylim(bottom=0)
+    if c.get_ylim()[1] < 1:
+        c.set_ylim(top=1)
     c.set_title('События за период', color='white', fontsize=11)
     c.set_xticks(range(0, len(data['months']), max(1, (len(data['months']) + 11) // 12)))
     c.tick_params(axis='x', labelrotation=30)

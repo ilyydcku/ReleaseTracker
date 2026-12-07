@@ -33,3 +33,16 @@ def test_months_without_activity():
     assert report([], '2026-01-01','2026-02-01')['registered'] == [0,0]
     with pytest.raises(ValueError, match='120 месяцев'):
         report([], '2000-01-01','2026-01-01')
+
+
+def test_report_panels_do_not_overlap():
+    from matplotlib.backends.backend_agg import FigureCanvasAgg
+    fig = make_figure(report([], '2026-11-01', '2026-11-30'))
+    canvas = FigureCanvasAgg(fig)
+    canvas.draw()
+    renderer = canvas.get_renderer()
+    left, right, timeline = fig.axes
+    for upper in (left, right):
+        assert not upper.get_tightbbox(renderer).overlaps(timeline.get_tightbbox(renderer))
+    assert timeline.get_ylim()[0] == 0
+    assert timeline.get_ylim()[1] >= 1
