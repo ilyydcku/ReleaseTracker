@@ -23,7 +23,10 @@ def keyword_predict(text):
 
 def load_examples(path):
     with Path(path).open(encoding='utf-8-sig', newline='') as f:
-        rows = list(csv.DictReader(f, delimiter=';'))
+        reader = csv.DictReader(f, delimiter=';')
+        if not reader.fieldnames or len(reader.fieldnames) != 2 or set(reader.fieldnames) != {'text', 'category'}:
+            raise ValueError('Некорректные заголовки CSV классификации')
+        rows = list(reader)
     if not rows or any(set(r) != {'text','category'} or not isinstance(r['category'],str) or r['category'] not in LABELS for r in rows):
         raise ValueError('Некорректные данные классификации')
     texts = [clean_text(r['text'], 'Описание') for r in rows]

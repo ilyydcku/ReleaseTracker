@@ -22,3 +22,11 @@ def test_reject_leakage(tmp_path):
     shutil.copy(DATA / 'train.csv', tmp_path / 'test.csv')
     with pytest.raises(ValueError, match='пересекаются'):
         Classifier(tmp_path)
+
+def test_duplicate_classifier_header(tmp_path):
+    from app.classifier import load_examples
+    source = (DATA / 'test.csv').read_text(encoding='utf-8').splitlines()
+    path = tmp_path / 'bad.csv'
+    path.write_text('text;text;category\n' + '\n'.join('ignored;' + line for line in source[1:]), encoding='utf-8')
+    with pytest.raises(ValueError, match='заголовки'):
+        load_examples(path)

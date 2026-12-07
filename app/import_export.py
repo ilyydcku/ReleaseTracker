@@ -52,7 +52,7 @@ def unique_object(pairs):
 def import_json(repo, path):
     try:
         payload = json.loads(Path(path).read_text(encoding='utf-8-sig'), object_pairs_hook=unique_object)
-    except (UnicodeError, json.JSONDecodeError) as exc:
+    except (UnicodeError, json.JSONDecodeError, RecursionError) as exc:
         raise ValueError('Некорректный JSON') from exc
     versions, bugs = parse_data(payload)
     counts = {'versions':0,'bugs':0,'skipped':0}

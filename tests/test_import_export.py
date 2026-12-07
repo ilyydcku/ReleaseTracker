@@ -85,3 +85,10 @@ def test_protect_database(repo, tmp_path, exporter):
     with pytest.raises(ValueError, match='расширение'):
         exporter(repo, tmp_path / 'wrong.json')
     assert repo.bugs() == before
+
+def test_nested_json_is_rejected(repo, tmp_path):
+    path = tmp_path / 'nested.json'
+    path.write_text('[' * 10000 + ']' * 10000, encoding='utf-8')
+    with pytest.raises(ValueError):
+        import_json(repo, path)
+    assert repo.versions() == repo.bugs() == []
