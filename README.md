@@ -49,10 +49,11 @@ py -3.13 -m venv .venv
 
 ```powershell
 .\.venv\Scripts\python.exe -m compileall -q main.py app tests docs
-.\.venv\Scripts\python.exe -m pytest -q
+.\.venv\Scripts\python.exe -m pytest -q --ignore=tests/test_ui.py
+.\.venv\Scripts\python.exe tests/run_gui_tests.py
 ```
 
-На Windows с доступным графическим окружением выполняются все тесты. На Linux без дисплея оконные тесты пропускаются. GitHub Actions автоматически проверяет проект на Windows. На этапе 10 подтверждено 55/55 тестов: [журнал](https://github.com/ilyydcku/ReleaseTracker/actions/runs/47911081305). Прямые зависимости зафиксированы в requirements.txt, ограничения на версии транзитивных пакетов для Windows/Python 3.13 — в requirements-windows-py313.txt.
+На Windows с доступным графическим окружением выполняются все тесты. Оконные тесты запускаются в отдельных процессах Python без повторных попыток: это исключает повторное создание Tcl-интерпретаторов в одном процессе. Для проверки Tcl/Tk отдельно можно выполнить .venv\Scripts\python.exe -m tkinter. На Linux без дисплея оконные тесты пропускаются. GitHub Actions автоматически проверяет проект на Windows. На этапе 10 подтверждено 55/55 тестов: [журнал](https://github.com/ilyydcku/ReleaseTracker/actions/runs/47911081305). Прямые зависимости зафиксированы в requirements.txt, ограничения на версии транзитивных пакетов для Windows/Python 3.13 — в requirements-windows-py313.txt.
 
 ## Материалы проекта
 
