@@ -80,3 +80,22 @@ def test_other_pages(window,monkeypatch,tmp_path):
     window.evaluate()
     assert 'Accuracy' in window.metrics.cget('text')
     window.update()
+
+def test_filters_fit_minimum_window(window):
+    window.geometry('1000x650')
+    window.show('bugs')
+    window.update()
+    for widget in (window.search, window.search_button, window.bug_version, window.bug_severity, window.bug_status):
+        assert widget.winfo_ismapped()
+        assert widget.winfo_width() > 50
+        assert widget.winfo_x() + widget.winfo_width() <= widget.master.winfo_width()
+
+def test_plot_export_protects_database(window, monkeypatch):
+    from tkinter import filedialog
+    window.show('analytics')
+    path = window.service.repo.database.path
+    before = path.read_bytes()
+    monkeypatch.setattr(filedialog, 'asksaveasfilename', lambda **kwargs: str(path))
+    window.save_plot()
+    assert 'базы данных' in window.analytics_note.cget('text')
+    assert path.read_bytes() == before

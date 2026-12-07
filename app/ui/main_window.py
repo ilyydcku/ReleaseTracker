@@ -132,7 +132,9 @@ class MainWindow(ctk.CTk):
         self.button(bar,'Редактировать',self.edit_bug)
         filters = self.toolbar()
         self.search = ctk.CTkEntry(filters,placeholder_text='Поиск по названию или описанию',width=240)
-        self.search.pack(side='left',padx=(0,8))
+        self.search.pack(side='left',fill='x',expand=True,padx=(0,8))
+        self.search_button = self.button(filters,'Найти',self.refresh_bugs,width=75)
+        filters = self.toolbar()
         self.version_choices = {'Все версии':None,**{f"{v['id']} · {v['name']}":v['id'] for v in self.service.versions()}}
         self.bug_version = ctk.CTkComboBox(filters,values=list(self.version_choices),state='readonly',width=145)
         self.bug_version.set('Все версии')
@@ -143,7 +145,6 @@ class MainWindow(ctk.CTk):
         self.bug_status = ctk.CTkComboBox(filters,values=['Любой статус',*STATUSES.values()],state='readonly',width=130)
         self.bug_status.set('Любой статус')
         self.bug_status.pack(side='left',padx=(0,8))
-        self.button(filters,'Найти',self.refresh_bugs,width=75)
         self.search.bind('<Return>',lambda event:self.refresh_bugs())
         self.bug_tree = table(self.content,[('id','ID',55),('version','Версия',100),('title','Название',210),('severity','Критичность',130),('status','Статус',110),('category','Категория',120)])
         self.bug_tree.bind('<Double-1>',lambda event:self.edit_bug())
@@ -167,7 +168,7 @@ class MainWindow(ctk.CTk):
         if bid is not None:
             b = next((b for b in self.service.bugs() if b['id']==bid),None)
             if b:
-                self.bug_detail.configure(text=b['description'][:400])
+                self.bug_detail.configure(text=b['description'] if len(b['description']) <= 400 else b['description'][:400] + '… (полный текст — в карточке ошибки)')
 
     def edit_bug(self):
         bid = selection(self.bug_tree)

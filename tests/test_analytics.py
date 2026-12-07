@@ -23,3 +23,13 @@ def test_empty_and_invalid():
     assert report([], '2026-01-01','2026-01-01')['total'] == 0
     with pytest.raises(ValueError):
         report([], '2026-02-01','2026-01-01')
+
+def test_months_without_activity():
+    bugs = [{'version_id':1,'severity':'major','status':'closed','created_at':'2026-01-15','closed_at':'2026-03-01'}]
+    data = report(bugs, '2026-01-01', '2026-04-01')
+    assert data['months'] == ['2026-01','2026-02','2026-03','2026-04']
+    assert data['registered'] == [1,0,0,0]
+    assert data['closed'] == [0,0,1,0]
+    assert report([], '2026-01-01','2026-02-01')['registered'] == [0,0]
+    with pytest.raises(ValueError, match='120 месяцев'):
+        report([], '2000-01-01','2026-01-01')

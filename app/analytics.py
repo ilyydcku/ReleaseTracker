@@ -13,7 +13,14 @@ def report(bugs, start, end, version_id=None):
     statuses = Counter(b['status'] for b in cohort)
     registered = Counter(b['created_at'][:7] for b in cohort)
     closed = Counter(b['closed_at'][:7] for b in scoped if b['closed_at'] and start <= b['closed_at'] <= end)
-    months = sorted(set(registered) | set(closed))
+    # Preserve empty months so the timeline has a uniform monthly scale.
+    first_year, first_month = map(int, start[:7].split('-'))
+    last_year, last_month = map(int, end[:7].split('-'))
+    first = first_year * 12 + first_month - 1
+    last = last_year * 12 + last_month - 1
+    if last - first + 1 > 120:
+        raise ValueError('Выберите период не более 120 месяцев')
+    months = [f'{i // 12:04d}-{i % 12 + 1:02d}' for i in range(first, last + 1)]
     return {'start':start, 'end':end, 'total':len(cohort),
             'severity':{k:severities[k] for k in SEVERITIES},
             'status':{k:statuses[k] for k in STATUSES},
@@ -35,7 +42,8 @@ def make_figure(data):
         ax.set_title(title, color='white', fontsize=11)
     c.plot(data['months'], data['registered'], marker='o', label='Регистрация', color='#60a5fa')
     c.plot(data['months'], data['closed'], marker='o', label='Последнее закрытие', color='#4ade80')
-    c.set_title('События за период (месяцы с событиями)', color='white', fontsize=11)
+    c.set_title('События за период', color='white', fontsize=11)
+    c.set_xticks(range(0, len(data['months']), max(1, (len(data['months']) + 11) // 12)))
     c.tick_params(axis='x', labelrotation=30)
     c.legend(loc='best', fontsize=8)
     fig.suptitle(f"Количество ошибок · {data['start']} — {data['end']}", color='white', fontsize=12)
