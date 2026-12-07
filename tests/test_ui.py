@@ -7,11 +7,13 @@ from app.repository import Repository
 from app.services import Service
 
 @pytest.fixture
-def window(tmp_path):
+def gui_available():
     if not os.environ.get('GITHUB_ACTIONS'):
         pytest.importorskip('customtkinter')
         if os.name != 'nt' and not os.environ.get('DISPLAY'):
             pytest.skip('A graphical display is required')
+@pytest.fixture
+def window(tmp_path, gui_available):
     from app.ui.main_window import MainWindow
     w = MainWindow(Service(Repository(Database(tmp_path / 'test.db'))),Path(__file__).resolve().parents[1] / 'data')
     w.update()
@@ -101,15 +103,18 @@ def test_plot_export_protects_database(window, monkeypatch):
     assert path.read_bytes() == before
 
 
-def test_main_entrypoint_creates_database_and_starts_loop(window, monkeypatch, tmp_path):
+def test_main_entrypoint_creates_database_and_starts_loop(gui_available, monkeypatch, tmp_path):
     import main
     from app.ui.main_window import MainWindow
     started = []
+    original_loop = MainWindow.mainloop
     def capture_loop(self):
         try:
             self.update()
             started.append(self.page)
             assert self.service.versions() == []
+            self.after(0, self.quit)
+            original_loop(self)
         finally:
             self.destroy()
     monkeypatch.setattr(main, 'ROOT', tmp_path)
