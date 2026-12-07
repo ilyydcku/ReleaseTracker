@@ -41,9 +41,17 @@ def parse_data(payload):
         raise ValueError('Дата регистрации или закрытия не может быть в будущем')
     return versions, bugs
 
+def unique_object(pairs):
+    result = {}
+    for key, value in pairs:
+        if key in result:
+            raise ValueError(f'Повторяющийся ключ JSON: {key}')
+        result[key] = value
+    return result
+
 def import_json(repo, path):
     try:
-        payload = json.loads(Path(path).read_text(encoding='utf-8-sig'))
+        payload = json.loads(Path(path).read_text(encoding='utf-8-sig'), object_pairs_hook=unique_object)
     except (UnicodeError, json.JSONDecodeError) as exc:
         raise ValueError('Некорректный JSON') from exc
     versions, bugs = parse_data(payload)
@@ -77,10 +85,20 @@ def write_csv(path, fields, rows):
         writer.writerow(fields)
         writer.writerows([safe_cell(row[k]) for k in fields] for row in rows)
 
+def validate_output_path(repo, path, suffix):
+    target = Path(path)
+    database = repo.database.path
+    if target.resolve() == database.resolve() or (target.exists() and database.exists() and target.samefile(database)):
+        raise ValueError('Нельзя перезаписывать файл базы данных')
+    if target.suffix.lower() != suffix:
+        raise ValueError(f'Файл должен иметь расширение {suffix}')
+
 def export_bugs(repo, path):
+    validate_output_path(repo, path, '.csv')
     write_csv(path, BUG_FIELDS, repo.bugs())
 
 def export_readiness(repo, path):
+    validate_output_path(repo, path, '.csv')
     bugs = repo.bugs()
     rows = [{'id': v['id'], 'version': v['name'], 'ready': 'yes' if not blockers(bugs, v['id']) else 'no', 'blockers': len(blockers(bugs, v['id']))} for v in repo.versions()]
     write_csv(path, ('id','version','ready','blockers'), rows)

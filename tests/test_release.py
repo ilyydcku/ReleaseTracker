@@ -51,3 +51,9 @@ def test_edit_search_duplicate(service):
     service.save_bug(v,'Кнопка','Исправлено','minor','closed',bug_id=b)
     assert service.bugs(search='КНОПКА', severity='minor')[0]['status'] == 'closed'
     assert service.versions()[0]['name'] == '2'
+
+@pytest.mark.parametrize('text', ['\ud800', 'abc\x00def'])
+def test_invalid_text(service, text):
+    with pytest.raises(ValueError, match='недопустимый символ'):
+        service.save_version(text)
+    assert service.versions() == []

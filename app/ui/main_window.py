@@ -8,7 +8,7 @@ from app.models import SEVERITIES, STATUSES, CATEGORIES
 from app.services import blockers
 from app.analytics import report, make_figure
 from app.classifier import Classifier
-from app.import_export import import_json, export_bugs, export_readiness
+from app.import_export import import_json, export_bugs, export_readiness, validate_output_path
 from app.ui.widgets import BG, PANEL, ACCENT, MUTED, configure_tree, table, selection, RecordDialog
 
 PAGES = {'dashboard':'Главная','versions':'Версии','bugs':'Ошибки','analytics':'Аналитика','classifier':'Классификация','exchange':'Импорт / экспорт'}
@@ -234,9 +234,10 @@ class MainWindow(ctk.CTk):
         path = filedialog.asksaveasfilename(parent=self,defaultextension='.png',filetypes=[('PNG','*.png')])
         if path:
             try:
+                validate_output_path(self.service.repo, path, '.png')
                 self.figure.savefig(path,dpi=150)
                 self.analytics_note.configure(text='График сохранён.')
-            except OSError as exc:
+            except (ValueError, OSError) as exc:
                 self.analytics_note.configure(text=str(exc))
 
     def page_classifier(self):

@@ -8,6 +8,8 @@ CATEGORIES = {'':'Не определена','ui':'Интерфейс','auth':'�
 def clean_text(value, label, required=True):
     if not isinstance(value, str) or (required and not value.strip()):
         raise ValueError(f'{label}: введите текст')
+    if '\x00' in value or any(0xD800 <= ord(char) <= 0xDFFF for char in value):
+        raise ValueError(f'{label}: недопустимый символ')
     return value.strip()
 
 def valid_date(value, optional=False):

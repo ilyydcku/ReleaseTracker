@@ -59,3 +59,29 @@ def test_future_event_rejected(repo, tmp_path):
     with pytest.raises(ValueError, match='будущем'):
         import_json(repo, path)
     assert repo.versions() == repo.bugs() == []
+
+def test_duplicate_json_key(repo, tmp_path):
+    path = tmp_path / 'duplicate.json'
+    path.write_text('{"versions":[],"bugs":[1],"bugs":[]}', encoding='utf-8')
+    with pytest.raises(ValueError, match='Повторяющийся ключ'):
+        import_json(repo, path)
+    assert repo.versions() == repo.bugs() == []
+
+def test_bad_unicode_import(repo, tmp_path):
+    data = json.loads(DEMO.read_text(encoding='utf-8'))
+    data['bugs'][0]['title'] = '\ud800'
+    path = tmp_path / 'unicode.json'
+    path.write_text(json.dumps(data), encoding='utf-8')
+    with pytest.raises(ValueError, match='недопустимый символ'):
+        import_json(repo, path)
+    assert repo.versions() == repo.bugs() == []
+
+@pytest.mark.parametrize('exporter', [export_bugs, export_readiness])
+def test_protect_database(repo, tmp_path, exporter):
+    import_json(repo, DEMO)
+    before = repo.bugs()
+    with pytest.raises(ValueError, match='базы данных'):
+        exporter(repo, repo.database.path)
+    with pytest.raises(ValueError, match='расширение'):
+        exporter(repo, tmp_path / 'wrong.json')
+    assert repo.bugs() == before
