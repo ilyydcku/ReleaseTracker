@@ -1,0 +1,11 @@
+{
+  "versions": [
+    {"id": 1001, "name": "1.0.0", "description": "Контрольный пример", "created_at": "2026-11-01", "planned_release_date": "2026-12-15"},
+    {"id": 1002, "name": "1.1.0", "description": "Следующая версия", "created_at": "2026-11-15", "planned_release_date": null}
+  ],
+  "bugs": [
+    {"id": 1001, "version_id": 1001, "title": "Не отображается подсказка", "description": "Кнопка не показывает подсказку", "severity": "minor", "status": "open", "category": "ui", "created_at": "2026-11-05", "closed_at": null},
+    {"id": 1002, "version_id": 1001, "title": "Не работает вход", "description": "Ошибка авторизации при входе", "severity": "blocker", "status": "open", "category": "auth", "created_at": "2026-11-06", "closed_at": null},
+    {"id": 1003, "version_id": 1002, "title": "Медленная загрузка", "description": "Страница загружается слишком долго", "severity": "major", "status": "closed", "category": "performance", "created_at": "2026-11-16", "closed_at": "2026-11-18"}
+  ]
+}
