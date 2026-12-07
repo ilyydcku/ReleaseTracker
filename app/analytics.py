@@ -1,0 +1,42 @@
+"""Counts and plots for a creation-date cohort and monthly activity."""
+from collections import Counter
+from app.models import SEVERITIES, STATUSES, valid_date
+from matplotlib.figure import Figure
+
+def report(bugs, start, end, version_id=None):
+    start, end = valid_date(start), valid_date(end)
+    if start > end:
+        raise ValueError('Начало периода позже окончания')
+    scoped = [b for b in bugs if version_id is None or b['version_id'] == version_id]
+    cohort = [b for b in scoped if start <= b['created_at'] <= end]
+    severities = Counter(b['severity'] for b in cohort)
+    statuses = Counter(b['status'] for b in cohort)
+    registered = Counter(b['created_at'][:7] for b in cohort)
+    closed = Counter(b['closed_at'][:7] for b in scoped if b['closed_at'] and start <= b['closed_at'] <= end)
+    months = sorted(set(registered) | set(closed))
+    return {'start':start, 'end':end, 'total':len(cohort),
+            'severity':{k:severities[k] for k in SEVERITIES},
+            'status':{k:statuses[k] for k in STATUSES},
+            'months':months, 'registered':[registered[m] for m in months],
+            'closed':[closed[m] for m in months]}
+
+def make_figure(data):
+    fig = Figure(figsize=(9, 6), layout='constrained', facecolor='#20242e')
+    a, b, c = fig.add_subplot(221), fig.add_subplot(222), fig.add_subplot(212)
+    for ax in (a,b,c):
+        ax.set_facecolor('#272c38')
+        ax.tick_params(colors='#e5e7eb', labelsize=8)
+        for spine in ax.spines.values():
+            spine.set_color('#495164')
+        ax.yaxis.get_major_locator().set_params(integer=True)
+    for ax, title, counts, labels in [(a,'Критичность',data['severity'],SEVERITIES),(b,'Текущий статус',data['status'],STATUSES)]:
+        ax.bar(list(labels.values()), [counts[k] for k in labels], color='#818cf8')
+        ax.tick_params(axis='x', labelrotation=20)
+        ax.set_title(title, color='white', fontsize=11)
+    c.plot(data['months'], data['registered'], marker='o', label='Регистрация', color='#60a5fa')
+    c.plot(data['months'], data['closed'], marker='o', label='Последнее закрытие', color='#4ade80')
+    c.set_title('События за период (месяцы с событиями)', color='white', fontsize=11)
+    c.tick_params(axis='x', labelrotation=30)
+    c.legend(loc='best', fontsize=8)
+    fig.suptitle(f"Количество ошибок · {data['start']} — {data['end']}", color='white', fontsize=12)
+    return fig
