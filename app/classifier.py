@@ -22,11 +22,14 @@ def keyword_predict(text):
     return winners[0] if best and len(winners) == 1 else ''
 
 def load_examples(path):
-    with Path(path).open(encoding='utf-8-sig', newline='') as f:
-        reader = csv.DictReader(f, delimiter=';')
-        if not reader.fieldnames or len(reader.fieldnames) != 2 or set(reader.fieldnames) != {'text', 'category'}:
-            raise ValueError('Некорректные заголовки CSV классификации')
-        rows = list(reader)
+    try:
+        with Path(path).open(encoding='utf-8-sig', newline='') as f:
+            reader = csv.DictReader(f, delimiter=';', strict=True)
+            if not reader.fieldnames or len(reader.fieldnames) != 2 or set(reader.fieldnames) != {'text', 'category'}:
+                raise ValueError('Некорректные заголовки CSV классификации')
+            rows = list(reader)
+    except (csv.Error, UnicodeError) as exc:
+        raise ValueError('Некорректный CSV классификации') from exc
     if not rows or any(set(r) != {'text','category'} or not isinstance(r['category'],str) or r['category'] not in LABELS for r in rows):
         raise ValueError('Некорректные данные классификации')
     texts = [clean_text(r['text'], 'Описание') for r in rows]

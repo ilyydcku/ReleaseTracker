@@ -30,3 +30,22 @@ def test_duplicate_classifier_header(tmp_path):
     path.write_text('text;text;category\n' + '\n'.join('ignored;' + line for line in source[1:]), encoding='utf-8')
     with pytest.raises(ValueError, match='заголовки'):
         load_examples(path)
+
+
+def test_malformed_quoted_csv(tmp_path):
+    from app.classifier import load_examples
+    source = (DATA / 'test.csv').read_text(encoding='utf-8')
+    header, row, rest = source.split('\n', 2)
+    text, category = row.rsplit(';', 1)
+    path = tmp_path / 'broken.csv'
+    path.write_text(header + '\n' + '"' + text + '"лишнее;' + category + '\n' + rest, encoding='utf-8')
+    with pytest.raises(ValueError, match='Некорректный CSV'):
+        load_examples(path)
+
+def test_oversized_csv_field(tmp_path):
+    import csv
+    from app.classifier import load_examples
+    path = tmp_path / 'large.csv'
+    path.write_text('text;category\n' + 'x' * (csv.field_size_limit() + 1) + ';ui\n', encoding='utf-8')
+    with pytest.raises(ValueError, match='Некорректный CSV'):
+        load_examples(path)

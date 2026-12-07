@@ -99,3 +99,21 @@ def test_plot_export_protects_database(window, monkeypatch):
     window.save_plot()
     assert 'базы данных' in window.analytics_note.cget('text')
     assert path.read_bytes() == before
+
+
+def test_main_entrypoint_creates_database_and_starts_loop(window, monkeypatch, tmp_path):
+    import main
+    from app.ui.main_window import MainWindow
+    started = []
+    def capture_loop(self):
+        try:
+            self.update()
+            started.append(self.page)
+            assert self.service.versions() == []
+        finally:
+            self.destroy()
+    monkeypatch.setattr(main, 'ROOT', tmp_path)
+    monkeypatch.setattr(MainWindow, 'mainloop', capture_loop)
+    main.main()
+    assert started == ['dashboard']
+    assert (tmp_path / 'data' / 'release_tracker.db').is_file()
