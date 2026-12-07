@@ -15,7 +15,7 @@ ReleaseTracker — локальное настольное приложение 
 
 ## Запуск на Windows
 
-Требуются Git, Python 3.13 с Tcl/Tk и доступ к PyPI при установке зависимостей. После установки приложение работает без интернета.
+Требуются Git, Python 3.13 с Tcl/Tk (CI использует 3.13.17) и доступ к PyPI при установке зависимостей. После установки приложение работает без интернета.
 
 В PowerShell:
 
@@ -23,7 +23,7 @@ ReleaseTracker — локальное настольное приложение 
 git clone https://github.com/ilyydcku/ReleaseTracker.git
 cd ReleaseTracker
 py -3.13 -m venv .venv
-.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt -c requirements-windows-py313.txt
 .\.venv\Scripts\python.exe main.py
 ```
 
@@ -48,11 +48,11 @@ py -3.13 -m venv .venv
 ## Тестирование
 
 ```powershell
-.\.venv\Scripts\python.exe -m compileall -q main.py app tests
+.\.venv\Scripts\python.exe -m compileall -q main.py app tests docs
 .\.venv\Scripts\python.exe -m pytest -q
 ```
 
-На Windows с доступным графическим окружением выполняются все тесты. На Linux без дисплея оконные тесты пропускаются. GitHub Actions автоматически проверяет проект на Windows. На этапе 9 подтверждено 54/54 теста: [журнал](https://github.com/ilyydcku/ReleaseTracker/actions/runs/47909964017).
+На Windows с доступным графическим окружением выполняются все тесты. На Linux без дисплея оконные тесты пропускаются. GitHub Actions автоматически проверяет проект на Windows. На этапе 10 подтверждено 55/55 тестов: [журнал](https://github.com/ilyydcku/ReleaseTracker/actions/runs/47911081305). Прямые зависимости зафиксированы в requirements.txt, ограничения на версии транзитивных пакетов для Windows/Python 3.13 — в requirements-windows-py313.txt.
 
 ## Материалы проекта
 

@@ -1,4 +1,4 @@
-customtkinter
-matplotlib
-scikit-learn
-pytest
+customtkinter==6.0.0
+matplotlib==3.11.2
+scikit-learn==1.9.1
+pytest==9.2.0
