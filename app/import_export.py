@@ -3,6 +3,7 @@ import csv
 import json
 import sqlite3
 from pathlib import Path
+from datetime import date
 from app.models import clean_text, positive_id, valid_date, bug_fields
 from app.services import blockers
 
@@ -35,6 +36,9 @@ def parse_data(payload):
         if (b['status'] == 'closed') != (b['closed_at'] is not None) or (b['closed_at'] and b['closed_at'] < b['created_at']):
             raise ValueError('Дата закрытия не соответствует статусу или дате создания')
         bugs.append(b)
+    today = date.today().isoformat()
+    if any(r['created_at'] > today for r in versions + bugs) or any(b['closed_at'] and b['closed_at'] > today for b in bugs):
+        raise ValueError('Дата регистрации или закрытия не может быть в будущем')
     return versions, bugs
 
 def import_json(repo, path):

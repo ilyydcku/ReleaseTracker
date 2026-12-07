@@ -50,3 +50,12 @@ def test_invalid_json(repo, tmp_path):
     with pytest.raises(ValueError):
         import_json(repo, path)
     assert repo.versions() == []
+
+def test_future_event_rejected(repo, tmp_path):
+    data = json.loads(DEMO.read_text(encoding='utf-8'))
+    data['bugs'][0]['created_at'] = '9999-12-31'
+    path = tmp_path / 'future.json'
+    path.write_text(json.dumps(data), encoding='utf-8')
+    with pytest.raises(ValueError, match='будущем'):
+        import_json(repo, path)
+    assert repo.versions() == repo.bugs() == []
