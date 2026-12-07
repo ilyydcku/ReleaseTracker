@@ -9,5 +9,12 @@ jobs:
         with:
           python-version: '3.13'
       - run: python -m pip install -r requirements.txt
-      - run: python -m compileall -q app tests
+      - run: python -m compileall -q main.py app tests docs
       - run: python -m pytest -q
+      - run: python -m docs.generate_sample
+      - run: python -c "from pathlib import Path; assert Path('reports/sample_readiness.csv').read_bytes() == Path('docs/sample_readiness.csv').read_bytes(); assert Path('reports/sample_report.png').stat().st_size > 0; assert Path('reports/sample_bugs.csv').stat().st_size > 0"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sample-reports
+          path: reports/sample_*
+          if-no-files-found: error
