@@ -1,0 +1,4 @@
+customtkinter
+matplotlib
+scikit-learn
+pytest
