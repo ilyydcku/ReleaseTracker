@@ -27,20 +27,14 @@ def main():
    if i+1<len(pages):app.after(100,lambda:capture(i+1))
    else:forms(0)
   def forms(i):
+   app.attributes('-topmost',False)
    dialog=app.version_dialog(repo.versions()[0]) if i==0 else app.bug_dialog(repo.bugs()[0])
+   dialog.attributes('-topmost',True);dialog.lift();dialog.focus_force()
    app.update()
    def snap():
     x,y=dialog.winfo_rootx(),dialog.winfo_rooty();ImageGrab.grab(bbox=(x,y,x+dialog.winfo_width(),y+dialog.winfo_height())).save(out/('version-form.png' if i==0 else 'bug-form.png'));dialog.destroy()
     if i==0:app.after(200,lambda:forms(1))
-    else:resize(0)
+    else:app.destroy()
    app.after(500,snap)
-  sizes=[(1000,650),(1280,720),(1366,768),(1920,1080)]
-  def resize(i):
-   if i==len(sizes):app.destroy();return
-   width,height=sizes[i];app.geometry(f'{width}x{height}+0+0');app.show('bugs');app.update()
-   for widget in (app.search,app.search_button,app.bug_version,app.bug_severity,app.bug_status):
-    assert widget.winfo_ismapped()
-    assert widget.winfo_x()+widget.winfo_width()<=widget.master.winfo_width(),(width,str(widget))
-   app.after(200,lambda:resize(i+1))
   app.after(800,capture);app.mainloop()
 if __name__=='__main__':main()

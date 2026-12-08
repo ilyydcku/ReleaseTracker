@@ -1,13 +1,54 @@
-# Premium Burgundy — UI implementation
+# Premium Burgundy — итог исправлений, 9 декабря 2026
 
-The redesign is isolated to app/ui. Database schema, services, validation, machine learning, analytics calculations and import/export modules are unchanged. All 53 functional tests and the five original GUI tests are unchanged.
+Изменения приложения ограничены `app/ui/`. [Галерея реального приложения](screenshots/index.html). Проверки выполнялись на временных базах; рабочая база пользователя не использовалась.
 
-Shared components: 36 px buttons, 6 px button corners, native Segoe UI typography, 184/154/118 × 28 px readiness/severity/status indicators, 52 px table rows, semantic colors and dark scrollbars. Navigation icons have SVG sources and high-resolution PNG assets consumed by CTkImage. Hover transitions use cancellable after callbacks.
+## Причины и исправления
 
-Dashboard counters and readiness come from existing services. Bug search and filters call the same service; reset is presentation-only. Record dialogs retain original validation and save callbacks. Analytics rendering moved into a UI-only chart adapter over the existing report. CSV/JSON operations and path protection use original functions.
+| Дефект | Причина и исправление |
+| --- | --- |
+| Кнопки не реагировали на мышь | Hover не обновлял `_mouse_inside`, необходимый CTk при отпускании. Восстановлен контракт событий, включая disabled и отпускание снаружи. |
+| Ошибка отрисовки при наведении | Обычный Canvas itemconfigure применял outline к текстовым фигурам CTk. Используется CTkCanvas itemconfig; анимация не изменяет исходный цвет кнопки. |
+| Узкие таблицы, лишние полосы, пустоты | Внутреннее окно Canvas не заполняло ширину; высота сохранялась после очистки. Исправлены общий расчёт размеров и условное отображение полос. |
+| Несогласованные индикаторы | Общие размеры 184/154/118 × 28, центрирование семантических столбцов, строки 52 px, кнопки 36 px. |
+| Обрезание длинного текста | Добавлены сокращение с многоточием и перенос в контексте. Исходное значение остаётся доступно в форме. |
+| Неполные панели и формы | Восстановлены контекст версии/ошибки, связанные действия, все поля форм, центровка и прокрутка по необходимости. |
+| Пустой блок классификации | График занимал место до расчёта. Теперь появляется после сравнения; ошибка ввода расположена рядом с действием. |
+| Дублирование результата импорта | Таблица и повторяющая её строка показывались одновременно. Оставлена таблица; строка используется для ошибок и экспорта. |
 
-Validation: pip check passed; compileall passed; 53 functional tests passed; five isolated GUI invocations passed. Screenshot workflow uses a temporary imported demo database, captures six screens and two forms, and checks filter bounds at 1000×650, 1280×720, 1366×768 and 1920×1080. Run `python -m docs.capture_ui`. The working database is not used.
+Контуры индикаторов отрисованы с четырёхкратным разрешением через существующий Pillow/CTkImage. Сохранены SVG-источники иконок и ресурсы высокого разрешения. Плавное наведение отменяет предыдущий таймер и не повреждает палитру.
 
-Visual audit corrected indicator labels covering outlines, oversized table cells, light controls, callback binding, graph legend contrast and category clipping (full category now lives in the context panel). Native file choosers retain platform styling. System Windows DPI switching was not performed; CustomTkinter retains its automatic scaling. Large tables currently create native row widgets; no virtualization performance claim is made. Exact pixel equivalence with HTML is not claimed: desktop tables use scrolling, and small windows use the scrollable content area.
+## Функциональная проверка
 
-Approved design source: ui_mockups/palettes/burgundy.html and ui_mockups/v7/. Actual screenshots: screenshots/.
+Реальными нажатиями Windows проверены навигация, создание ошибки и обязательные поля, редактирование и закрытие ошибки, редактирование версии, выбор строк и контекстов, открытие связанной ошибки, поиск, фильтр критичности и сброс, классификация, сравнение, построение аналитики, сохранение PNG, импорт и оба экспорта CSV. Готовность обновилась после закрытия блокирующей ошибки. Отмена формы работает.
+
+Первый импорт тестового JSON добавил 2 версии и 3 ошибки; повторный пропустил 5 записей. Проверены созданные через системные диалоги файлы: PNG 1764 × 795, CSV ошибок — 7 строк данных, CSV готовности — 4. Изменялась только временная база.
+
+## Автоматические проверки
+
+- `pip check`, `compileall -q main.py app tests docs`, `git diff --check`: успешно.
+- `pytest -q --ignore=tests/test_ui.py`: **56 passed** — 53 исходных + 3 новые регрессии.
+- `python tests/run_gui_tests.py`: **5/5** исходных GUI-сценариев в отдельных процессах, без повторных попыток.
+- `python -m docs.generate_sample`: успешно; CSV готовности побайтово совпадает с контрольным примером.
+- Реальное вычисление ML: ключевые слова **62% / 0,742**, модель **84% / 0,839** (Accuracy / Macro F1).
+- Сравнение с `main` бизнес-модулей, main.py, данных, зависимостей и исходных тестов: различий нет. Все **58 исходных сценариев** сохранены без изменений.
+
+Новые регрессии проверяют события кнопок, неизменность цвета после hover, размеры кнопок, заполнение таблиц, выбор через текст строки, прокрутку, очистку, длинный текст, размеры и центрирование индикаторов. Синтетические события Tk дополняют проверку реальной мышью.
+
+## Визуальная проверка
+
+Итоговые снимки: [Главная](screenshots/dashboard.png), [Версии](screenshots/versions.png), [Ошибки](screenshots/bugs.png), [Аналитика](screenshots/analytics.png), [Классификация](screenshots/classifier.png), [Импорт / экспорт](screenshots/exchange.png), [форма версии](screenshots/version-form.png), [форма ошибки](screenshots/bug-form.png).
+
+Сопоставлены с [утверждённой палитрой](ui_mockups/palettes/burgundy.png) и [макетами](ui_mockups/v7/index.html): восстановлены боковая панель 208 px, верхняя полоса 60 px, контекст 296 px, отступы 28 px, размеры компонентов и семантические цвета. Таблицы заполняют доступную ширину; на основных снимках нет лишних полос прокрутки. В формах видны все поля и действия.
+
+Попиксельное совпадение с HTML не заявляется: системные диалоги сохраняют стиль Windows, порядок записей идёт из существующего сервиса, даты представлены в ISO. Многомесячная аналитика сохраняет все месячные точки; один месяц представлен полосами. Показатели вычисляются по данным.
+
+По последнему указанию пользователя дополнительные проверки DPI прекращены. Финальные снимки получены при текущем масштабе Windows, окно 1440 × 1000. Ранее полученные материалы `screenshots/layout/` сохранены; они не подтверждают переключение системного DPI. Виртуализация больших таблиц не добавлялась.
+
+## Изменённые файлы
+
+- `app/ui/widgets.py`, `app/ui/main_window.py`, `app/ui/charts.py`: общие компоненты, события, компоновка, представление отчётов.
+- `tests/test_ui_regressions.py`: дополнительные проверки найденных дефектов.
+- `docs/manual_ui.py`, `docs/capture_ui.py`, `docs/check_layout.py`: средства QA на временной базе.
+- `README.md`, этот отчёт, `docs/screenshots/`: документация и реальные снимки.
+
+Ветка `design/ui-redesign`. Слияние с main не выполняется.
