@@ -50,8 +50,8 @@ class DataTable(ctk.CTkScrollableFrame):
             line=ctk.CTkFrame(cell,height=1,fg_color=LINE,corner_radius=0);line.place(relx=0,rely=1,relwidth=1,anchor='sw')
             self.rows[iid].append(cell)
             def bind_children(widget):
-                widget.bind('<Button-1>',lambda e,k=iid:self.selection_set(k))
-                widget.bind('<Double-Button-1>',lambda e,k=iid:self._double(k,e))
+                widget.bind('<Button-1>',lambda e=None,k=iid:self.selection_set(k))
+                widget.bind('<Double-Button-1>',lambda e=None,k=iid:self._double(k,e))
                 for child in widget.winfo_children():
                     if isinstance(child,(ctk.CTkFrame,ctk.CTkLabel)):bind_children(child)
             bind_children(cell)

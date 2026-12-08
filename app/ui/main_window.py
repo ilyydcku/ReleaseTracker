@@ -182,7 +182,11 @@ class MainWindow(ctk.CTk):
         self.bug_status.set('Любой статус')
         self.bug_status.pack(side='left',padx=(0,8))
         self.search.bind('<Return>',lambda event:self.refresh_bugs())
-        self.bug_tree = table(self.content,[('id','ID',55),('version','Версия',100),('title','Название',210),('severity','Критичность',174),('status','Статус',138),('category','Категория',120)])
+        body=ctk.CTkFrame(self.content,fg_color='transparent');body.pack(fill='both',expand=True,pady=16)
+        body.grid_columnconfigure(0,weight=1);body.grid_columnconfigure(1,minsize=270)
+        registry=ctk.CTkFrame(body,fg_color='transparent');registry.grid(row=0,column=0,sticky='nsew',padx=(0,24))
+        self.bug_context=ctk.CTkFrame(body,fg_color='transparent',width=270);self.bug_context.grid(row=0,column=1,sticky='nsew')
+        self.bug_tree = table(registry,[('id','ID',55),('version','Версия',80),('title','Название',220),('severity','Критичность',174),('status','Статус',138)])
         self.bug_tree.bind('<Double-1>',lambda event:self.edit_bug())
         self.bug_detail = self.label(self.content,'Выберите ошибку для просмотра описания.',wraplength=700,justify='left',anchor='w',text_color=MUTED)
         self.bug_detail.pack(fill='x')
@@ -206,14 +210,24 @@ class MainWindow(ctk.CTk):
         bugs = self.service.bugs(self.version_choices[self.bug_version.get()],reverse(SEVERITIES,severity) if severity in SEVERITIES.values() else None,reverse(STATUSES,status) if status in STATUSES.values() else None,self.search.get())
         names = {v['id']:v['name'] for v in self.service.versions()}
         for b in bugs:
-            self.bug_tree.insert('','end',iid=str(b['id']),values=(b['id'],names[b['version_id']],b['title'],SEVERITIES[b['severity']],STATUSES[b['status']],CATEGORIES[b['category']]))
+            self.bug_tree.insert('','end',iid=str(b['id']),values=(b['id'],names[b['version_id']],b['title'],SEVERITIES[b['severity']],STATUSES[b['status']]))
         self.bug_detail.configure(text=f'Найдено ошибок: {len(bugs)}')
+        for child in self.bug_context.winfo_children():child.destroy()
+        if bugs:self.bug_tree.selection_set(str(bugs[0]['id']))
 
     def show_bug_detail(self):
         bid = selection(self.bug_tree)
         if bid is not None:
             b = next((b for b in self.service.bugs() if b['id']==bid),None)
             if b:
+                for child in self.bug_context.winfo_children():child.destroy()
+                self.label(self.bug_context,'ОШИБКА № '+str(bid),text_color=MUTED,font=('Segoe UI',12)).pack(anchor='w')
+                self.label(self.bug_context,b['title'],font=('Segoe UI',22,'bold'),wraplength=250).pack(anchor='w',pady=18)
+                self.label(self.bug_context,b['description'],wraplength=250,justify='left').pack(anchor='w',pady=(0,20))
+                self.label(self.bug_context,CATEGORIES[b['category']],text_color=MUTED).pack(anchor='w')
+                Indicator(self.bug_context,'severity',SEVERITIES[b['severity']]).pack(anchor='w',pady=12)
+                Indicator(self.bug_context,'status',STATUSES[b['status']]).pack(anchor='w',pady=12)
+                Button(self.bug_context,text='Редактировать',fg_color=PANEL,command=self.edit_bug).pack(anchor='w',pady=12)
                 self.bug_detail.configure(text=b['description'] if len(b['description']) <= 400 else b['description'][:400] + '… (полный текст — в карточке ошибки)')
 
     def edit_bug(self):

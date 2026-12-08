@@ -1,0 +1,10 @@
+/* Burgundy: color-only overrides. Semantic indicator colors remain inherited. */
+:root{--bg:#19171c;--nav:#141217;--panel:#221c24;--line:#42323e;--fg:#f4efec;--muted:#c9bfc6;--accent:#852443;--sel:#30212d;}
+button.primary,.logo{background-color:#852443;color:#fff5f1}
+button.primary:hover{background-color:#982b4c}
+button.primary:active{background-color:#6e1c38}
+.btn:focus-visible,a:focus-visible{outline-color:#c37791}
+*{scrollbar-color:#60515d #141217}
+::-webkit-scrollbar-track{background:#141217}
+::-webkit-scrollbar-thumb{background:#60515d;border-color:#141217}
+::-webkit-scrollbar-thumb:hover{background:#7a6473}

@@ -1,0 +1,67 @@
+[
+  {
+    "logical": [
+      1000,
+      650
+    ],
+    "scale": 1,
+    "physical": [
+      1000,
+      650
+    ],
+    "engine": "font_shapes",
+    "note": "CustomTkinter scaling; Windows setting unchanged"
+  },
+  {
+    "logical": [
+      1280,
+      720
+    ],
+    "scale": 1,
+    "physical": [
+      1280,
+      720
+    ],
+    "engine": "font_shapes",
+    "note": "CustomTkinter scaling; Windows setting unchanged"
+  },
+  {
+    "logical": [
+      1366,
+      768
+    ],
+    "scale": 1,
+    "physical": [
+      1366,
+      768
+    ],
+    "engine": "font_shapes",
+    "note": "CustomTkinter scaling; Windows setting unchanged"
+  },
+  {
+    "logical": [
+      1280,
+      720
+    ],
+    "scale": 1.25,
+    "physical": [
+      1600,
+      900
+    ],
+    "engine": "font_shapes",
+    "note": "CustomTkinter scaling; Windows setting unchanged"
+  },
+  {
+    "logical": [
+      1000,
+      650
+    ],
+    "scale": 1.5,
+    "physical": [
+      1500,
+      975
+    ],
+    "engine": "font_shapes",
+    "note": "CustomTkinter scaling; Windows setting unchanged"
+  }
+]
