@@ -58,6 +58,15 @@ class MainWindow(ctk.CTk):
         ctk.CTkLabel(self.content,text='ReleaseTracker / '+PAGES[page],text_color=MUTED,font=('Segoe UI',12),anchor='w').pack(fill='x',pady=(0,28))
         ctk.CTkLabel(self.content,text='Обзор проекта' if page=='dashboard' else PAGES[page],font=ctk.CTkFont(size=28,weight='bold'),anchor='w').pack(fill='x',pady=(0,12))
         getattr(self, 'page_'+page)()
+        self.style_controls(self.content)
+
+    def style_controls(self,parent):
+        for child in parent.winfo_children():
+            if isinstance(child,ctk.CTkEntry):
+                child.configure(height=36,corner_radius=6,fg_color=PANEL,border_color=LINE,text_color=TEXT)
+            elif isinstance(child,ctk.CTkComboBox):
+                child.configure(height=36,corner_radius=6,fg_color=PANEL,border_color=LINE,button_color=LINE,dropdown_fg_color=PANEL,dropdown_text_color=TEXT)
+            self.style_controls(child)
 
     def label(self, parent, text, **kwargs):
         kwargs.setdefault('text_color',TEXT)
@@ -125,6 +134,7 @@ class MainWindow(ctk.CTk):
             count = len(blockers(bugs,v['id']))
             self.version_tree.insert('','end',iid=str(v['id']),values=(v['id'],v['name'],v['planned_release_date'] or '—','Заблокирована' if count else 'Готова к выпуску',count))
         self.version_tree.bind('<Double-1>',lambda event:self.edit_version())
+        self.version_tree.bind('<<TreeviewSelect>>',lambda event:self.check_release())
         self.release_detail = self.label(self.content,'Выберите версию для проверки.',wraplength=720,justify='left',anchor='w',text_color=MUTED)
         self.release_detail.pack(fill='x',pady=8)
 
@@ -259,16 +269,8 @@ class MainWindow(ctk.CTk):
             return
         for child in self.chart_frame.winfo_children():
             child.destroy()
-        self.figure = make_figure(data)
-        self.figure.set_facecolor(BG)
-        for ax in self.figure.axes:
-            ax.set_facecolor(BG)
-            ax.tick_params(colors=MUTED)
-            ax.title.set_color(TEXT)
-            for spine in ax.spines.values():
-                spine.set_color(LINE)
-            for patch in ax.patches:
-                patch.set_facecolor('#c37791')
+        from app.ui.charts import analytics_figure
+        self.figure = analytics_figure(data)
         self.canvas = FigureCanvasTkAgg(self.figure,master=self.chart_frame)
         self.canvas.draw()
         self.canvas.get_tk_widget().pack(fill='both',expand=True)
@@ -287,7 +289,7 @@ class MainWindow(ctk.CTk):
                 self.analytics_note.configure(text=str(exc))
 
     def page_classifier(self):
-        self.label(self.content,'Введите описание ошибки. Категория не влияет на готовность релиза.',text_color=MUTED,wraplength=700).pack(anchor='w')
+        self.label(self.content,'Описание ошибки',text_color=MUTED,wraplength=700).pack(anchor='w')
         self.class_text = ctk.CTkTextbox(self.content,height=125,fg_color=PANEL)
         self.class_text.pack(fill='x',pady=12)
         bar = self.toolbar()
@@ -295,6 +297,8 @@ class MainWindow(ctk.CTk):
         self.button(bar,'Сравнить на выборке',self.evaluate)
         self.class_result = self.label(self.content,'',font=ctk.CTkFont(size=16),justify='left',wraplength=700,anchor='w')
         self.class_result.pack(fill='x',pady=12)
+        self.comparison=table(self.content,[('method','Метод',230),('category','Категория',200),('accuracy','Accuracy',130),('f1','Macro F1',130)])
+        self.predictions={};self.scores={}
         self.metrics = self.label(self.content,'200 учебных описаний для обучения, 50 отдельных для проверки.',justify='left',wraplength=700,anchor='w',text_color=MUTED)
         self.metrics.pack(fill='x',pady=12)
 
@@ -306,6 +310,8 @@ class MainWindow(ctk.CTk):
     def predict(self):
         try:
             result = self.get_classifier().predict(self.class_text.get('1.0','end-1c'))
+            self.predictions=result
+            self.update_comparison()
             self.class_result.configure(text=f"Ключевые слова: {CATEGORIES[result['rule']]}\nОбученная модель: {CATEGORIES[result['model']]}")
         except (ValueError,OSError) as exc:
             self.class_result.configure(text=str(exc))
@@ -314,17 +320,34 @@ class MainWindow(ctk.CTk):
         try:
             c = self.get_classifier()
             scores = c.evaluate()
+            self.scores=scores
+            self.update_comparison()
             self.metrics.configure(text=f"Проверочная выборка: {len(c.test_x)} описаний.\nПравило: Accuracy {scores['rule']['accuracy']:.1%} · macro F1 {scores['rule']['f1']:.3f}\nМодель: Accuracy {scores['model']['accuracy']:.1%} · macro F1 {scores['model']['f1']:.3f}\nДанные искусственные; показатели не характеризуют реальный производственный поток.")
         except (ValueError,OSError) as exc:
             self.metrics.configure(text=str(exc))
 
+    def update_comparison(self):
+        self.comparison.delete(*self.comparison.get_children())
+        for i,(key,name) in enumerate([('rule','Ключевые слова'),('model','Обученная модель')]):
+            score=self.scores.get(key)
+            category=CATEGORIES[self.predictions[key]] if key in self.predictions else '—'
+            self.comparison.insert('','end',iid=str(i),values=(name,category,f"{score['accuracy']:.0%}" if score else '—',f"{score['f1']:.3f}" if score else '—'))
+
     def page_exchange(self):
-        self.label(self.content,'Импорт JSON сохраняет связи версий и ошибок. Повторный импорт одинаковых записей пропускает их; при конфликте весь импорт отменяется.',wraplength=700,justify='left',anchor='w',text_color=MUTED).pack(fill='x',pady=10)
-        for label,callback in [('Загрузить JSON',self.choose_import),('Выгрузить реестр ошибок CSV',lambda:self.choose_export(export_bugs)),('Выгрузить готовность версий CSV',lambda:self.choose_export(export_readiness))]:
-            row = self.toolbar()
-            self.button(row,label,callback,width=280)
-        self.exchange_status = self.label(self.content,'',wraplength=700,justify='left',anchor='w')
-        self.exchange_status.pack(fill='x',pady=12)
+        columns=ctk.CTkFrame(self.content,fg_color='transparent');columns.pack(fill='x',pady=20)
+        for i,(title,note) in enumerate([('Импорт JSON','Версии и связанные ошибки'),('Экспорт CSV','Реестр ошибок и готовность версий')]):
+            columns.grid_columnconfigure(i,weight=1,uniform='exchange')
+            panel=ctk.CTkFrame(columns,fg_color='transparent');panel.grid(row=0,column=i,sticky='nsew',padx=(0,24))
+            self.label(panel,title,font=('Segoe UI',18,'bold')).pack(anchor='w')
+            self.label(panel,note,text_color=MUTED,wraplength=300).pack(anchor='w',pady=16)
+            if i==0:
+                Button(panel,text='Выбрать JSON',fg_color=ACCENT,command=self.choose_import).pack(anchor='w')
+                self.label(panel,'Дубликаты пропускаются. При конфликте импорт отменяется целиком.',text_color=MUTED,wraplength=320).pack(anchor='w',pady=20)
+            else:
+                Button(panel,text='Реестр ошибок',fg_color=PANEL,command=lambda:self.choose_export(export_bugs)).pack(anchor='w',pady=(0,12))
+                Button(panel,text='Готовность версий',fg_color=PANEL,command=lambda:self.choose_export(export_readiness)).pack(anchor='w')
+        self.exchange_status=self.label(self.content,'',wraplength=700,justify='left',anchor='w')
+        self.exchange_status.pack(fill='x',pady=24)
 
     def choose_import(self):
         path = filedialog.askopenfilename(parent=self,initialdir=self.data_dir,filetypes=[('JSON','*.json')])

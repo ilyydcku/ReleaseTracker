@@ -40,13 +40,14 @@ class DataTable(ctk.CTkScrollableFrame):
         iid=str(iid);self.records[iid]=values;row=len(self.records);self.rows[iid]=[]
         for j,((key,label,width),value) in enumerate(zip(self.columns,values)):
             cell=ctk.CTkFrame(self,fg_color=BG,corner_radius=0,height=52,width=max(width,204 if key=='state' else 174 if key=='severity' else 138 if key=='status' else width))
-            cell.grid(row=row,column=j,sticky='nsew');cell.grid_propagate(False)
+            cell.grid(row=row,column=j,sticky='nsew');cell.pack_propagate(False)
             kind={'state':'readiness','severity':'severity','status':'status'}.get(key)
             if kind:
                 content=Indicator(cell,kind,str(value));content.place(relx=.5,rely=.5,anchor='center')
             else:
-                content=ctk.CTkLabel(cell,text=str(value),text_color=TEXT,font=('Segoe UI',14),anchor='w',wraplength=max(width-20,100));content.pack(fill='both',expand=True,padx=10,pady=8)
-            line=ctk.CTkFrame(cell,height=1,fg_color=LINE,corner_radius=0);line.pack(side='bottom',fill='x')
+                content=ctk.CTkLabel(cell,text=str(value),text_color=TEXT,font=('Segoe UI',14),anchor='w',wraplength=max(width-20,100))
+                content.pack(fill='both',expand=True,padx=10,pady=8)
+            line=ctk.CTkFrame(cell,height=1,fg_color=LINE,corner_radius=0);line.place(relx=0,rely=1,relwidth=1,anchor='sw')
             self.rows[iid].append(cell)
             def bind_children(widget):
                 widget.bind('<Button-1>',lambda e,k=iid:self.selection_set(k))
@@ -54,7 +55,7 @@ class DataTable(ctk.CTkScrollableFrame):
                 for child in widget.winfo_children():
                     if isinstance(child,(ctk.CTkFrame,ctk.CTkLabel)):bind_children(child)
             bind_children(cell)
-        self.configure(height=min(360,max(160,52*len(self.records)+50)))
+        self.configure(height=max(110,52*len(self.records)+50))
     def _double(self,key,event):
         self.selection_set(key)
         if '<Double-1>' in self.callbacks:self.callbacks['<Double-1>'](event)
@@ -91,17 +92,18 @@ class RecordDialog(ctk.CTkToplevel):
         self.fields = {}
         self.on_save = on_save
         content = ctk.CTkScrollableFrame(self, fg_color=BG)
+        ctk.CTkLabel(self,text=title,font=('Segoe UI',24),text_color=TEXT).pack(anchor='w',padx=24,pady=(20,0))
         content.pack(fill='both', expand=True, padx=20, pady=(15,5))
         for key, label, value, choices, multiline in fields:
-            ctk.CTkLabel(content, text=label, anchor='w').pack(fill='x', pady=(8,2))
+            ctk.CTkLabel(content, text=label+(' *' if key in ('name','title','description','version','severity','status') and not (key=='description' and len(fields)==3) else ''), anchor='w',text_color=MUTED,font=('Segoe UI',13)).pack(fill='x', pady=(8,2))
             if choices is not None:
-                widget = ctk.CTkComboBox(content, values=list(choices), state='readonly')
+                widget = ctk.CTkComboBox(content, values=list(choices), state='readonly',height=36,corner_radius=6,fg_color=PANEL,border_color=LINE,button_color=LINE,dropdown_fg_color=PANEL,dropdown_text_color=TEXT)
                 widget.set(value)
             elif multiline:
                 widget = ctk.CTkTextbox(content, height=92, fg_color=PANEL)
                 widget.insert('1.0', value or '')
             else:
-                widget = ctk.CTkEntry(content)
+                widget = ctk.CTkEntry(content,height=36,corner_radius=6,fg_color=PANEL,border_color=LINE,text_color=TEXT)
                 widget.insert(0, value or '')
             widget.pack(fill='x')
             self.fields[key] = (widget, multiline)
@@ -131,6 +133,25 @@ class Button(ctk.CTkButton):
         defaults = dict(height=36, corner_radius=6, font=('Segoe UI',13), text_color=TEXT, hover_color='#982b4c', border_spacing=10)
         defaults.update(kwargs)
         super().__init__(master, **defaults)
+        self._animation=None
+    def _on_enter(self,event=None):
+        if self.cget('state')!='disabled':
+            self._base_color=self.cget('fg_color')
+            self._fade(self.cget('hover_color'))
+    def _on_leave(self,event=None):
+        if hasattr(self,'_base_color'):self._fade(self._base_color)
+    def _fade(self,target):
+        if self._animation:self.after_cancel(self._animation)
+        start=self.cget('fg_color')
+        if not isinstance(start,str) or not start.startswith('#') or not isinstance(target,str) or not target.startswith('#'):return
+        a=[int(start[i:i+2],16) for i in (1,3,5)];b=[int(target[i:i+2],16) for i in (1,3,5)]
+        def tick(k=1):
+            self.configure(fg_color='#'+''.join(f'{round(x+(y-x)*k/6):02x}' for x,y in zip(a,b)))
+            self._animation=self.after(20,lambda:tick(k+1)) if k<6 else None
+        tick()
+    def destroy(self):
+        if self._animation:self.after_cancel(self._animation)
+        super().destroy()
 
 class Indicator(ctk.CTkFrame):
     WIDTHS={'readiness':184,'severity':154,'status':118}
