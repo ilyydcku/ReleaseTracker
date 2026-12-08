@@ -3,35 +3,78 @@ import tkinter as tk
 from tkinter import ttk, messagebox
 import customtkinter as ctk
 
-BG = '#151922'
-PANEL = '#202633'
-ACCENT = '#5865d8'
-MUTED = '#aab5c8'
+BG = '#19171c'
+PANEL = '#221c24'
+ACCENT = '#852443'
+MUTED = '#c9bfc6'
+TEXT = '#f4efec'
+LINE = '#42323e'
+SELECTED = '#30212d'
+NAV = '#141217'
 
 def configure_tree(root):
     style = ttk.Style(root)
     style.theme_use('clam')
-    style.configure('Treeview', background=PANEL, fieldbackground=PANEL, foreground='#edf2fa', rowheight=32, borderwidth=0, font=('Segoe UI', 10))
-    style.configure('Treeview.Heading', background='#30394b', foreground='#edf2fa', relief='flat', font=('Segoe UI', 10, 'bold'))
-    style.map('Treeview', background=[('selected', ACCENT)], foreground=[('selected', 'white')])
+    style.configure('Treeview', background=PANEL, fieldbackground=PANEL, foreground='#edf2fa', rowheight=52, borderwidth=0, font=('Segoe UI', 10))
+    style.configure('Treeview.Heading', background=BG, foreground='#edf2fa', relief='flat', font=('Segoe UI', 10, 'bold'))
+    style.map('Treeview', background=[('selected', SELECTED)], foreground=[('selected', 'white')])
     style.map('Treeview.Heading', background=[('active','#404d66')])
 
 def table(parent, columns):
-    frame = ctk.CTkFrame(parent, fg_color=PANEL)
-    frame.pack(fill='both', expand=True, pady=10)
-    frame.grid_rowconfigure(0, weight=1)
-    frame.grid_columnconfigure(0, weight=1)
-    tree = ttk.Treeview(frame, columns=[c[0] for c in columns], show='headings', selectmode='browse')
-    for key, label, width in columns:
-        tree.heading(key, text=label)
-        tree.column(key, width=width, minwidth=50, stretch=True)
-    sy = ttk.Scrollbar(frame, orient='vertical', command=tree.yview)
-    sx = ttk.Scrollbar(frame, orient='horizontal', command=tree.xview)
-    tree.configure(yscrollcommand=sy.set, xscrollcommand=sx.set)
-    tree.grid(row=0,column=0,sticky='nsew')
-    sy.grid(row=0,column=1,sticky='ns')
-    sx.grid(row=1,column=0,sticky='ew')
+    frame = ctk.CTkFrame(parent, fg_color=BG, corner_radius=0)
+    frame.pack(fill='both', expand=True, pady=12)
+    tree = DataTable(frame, columns)
+    tree.pack(fill='both',expand=True)
     return tree
+
+class DataTable(ctk.CTkScrollableFrame):
+    """Scrollable native CTk rows; keeps the existing selection contract."""
+    def __init__(self, parent, columns):
+        super().__init__(parent,fg_color=BG,corner_radius=0,height=220,orientation='horizontal',scrollbar_button_color='#60515d')
+        self.columns=columns; self.records={}; self.rows={}; self.chosen=(); self.callbacks={}
+        for j,(key,label,width) in enumerate(columns):
+            minimum=max(width,204 if key=='state' else 174 if key=='severity' else 138 if key=='status' else width)
+            self.grid_columnconfigure(j,minsize=minimum,weight=3 if key in ('title','name','version') else 1)
+            ctk.CTkLabel(self,text=label,text_color=MUTED,font=('Segoe UI',13),anchor='center' if key in ('state','status','severity','count') else 'w').grid(row=0,column=j,sticky='ew',padx=10,pady=12)
+    def insert(self,parent,index,iid,values):
+        iid=str(iid);self.records[iid]=values;row=len(self.records);self.rows[iid]=[]
+        for j,((key,label,width),value) in enumerate(zip(self.columns,values)):
+            cell=ctk.CTkFrame(self,fg_color=BG,corner_radius=0,height=52,width=max(width,204 if key=='state' else 174 if key=='severity' else 138 if key=='status' else width))
+            cell.grid(row=row,column=j,sticky='nsew');cell.grid_propagate(False)
+            kind={'state':'readiness','severity':'severity','status':'status'}.get(key)
+            if kind:
+                content=Indicator(cell,kind,str(value));content.place(relx=.5,rely=.5,anchor='center')
+            else:
+                content=ctk.CTkLabel(cell,text=str(value),text_color=TEXT,font=('Segoe UI',14),anchor='w',wraplength=max(width-20,100));content.pack(fill='both',expand=True,padx=10,pady=8)
+            line=ctk.CTkFrame(cell,height=1,fg_color=LINE,corner_radius=0);line.pack(side='bottom',fill='x')
+            self.rows[iid].append(cell)
+            def bind_children(widget):
+                widget.bind('<Button-1>',lambda e,k=iid:self.selection_set(k))
+                widget.bind('<Double-Button-1>',lambda e,k=iid:self._double(k,e))
+                for child in widget.winfo_children():
+                    if isinstance(child,(ctk.CTkFrame,ctk.CTkLabel)):bind_children(child)
+            bind_children(cell)
+        self.configure(height=min(360,max(160,52*len(self.records)+50)))
+    def _double(self,key,event):
+        self.selection_set(key)
+        if '<Double-1>' in self.callbacks:self.callbacks['<Double-1>'](event)
+    def bind(self,sequence=None,command=None,add=None,**kwargs):
+        if sequence in ('<<TreeviewSelect>>','<Double-1>'):
+            self.callbacks[sequence]=command
+        else:super().bind(sequence,command,add,**kwargs)
+    def selection(self):return self.chosen
+    def selection_set(self,key):
+        key=str(key);self.chosen=(key,) if key in self.records else ()
+        for ident,cells in self.rows.items():
+            for cell in cells:cell.configure(fg_color=SELECTED if ident==key else BG)
+        if '<<TreeviewSelect>>' in self.callbacks:self.callbacks['<<TreeviewSelect>>'](None)
+    def get_children(self):return tuple(self.records)
+    def delete(self,*keys):
+        for key in keys:
+            for cell in self.rows.pop(str(key),[]):cell.destroy()
+            self.records.pop(str(key),None)
+        self.chosen=()
+
 
 def selection(tree):
     chosen = tree.selection()
@@ -66,8 +109,8 @@ class RecordDialog(ctk.CTkToplevel):
         self.error.pack(fill='x', padx=15)
         buttons = ctk.CTkFrame(self, fg_color='transparent')
         buttons.pack(fill='x', padx=20, pady=(5,15))
-        ctk.CTkButton(buttons, text='Отмена', fg_color='#414b5f', command=self.destroy).pack(side='right', padx=(8,0))
-        self.save_button = ctk.CTkButton(buttons, text='Сохранить', command=self.submit, fg_color=ACCENT)
+        Button(buttons, text='Отмена', fg_color=PANEL, command=self.destroy).pack(side='right', padx=(8,0))
+        self.save_button = Button(buttons, text='Сохранить', command=self.submit, fg_color=ACCENT)
         self.save_button.pack(side='right')
         self.update_idletasks()
         self.grab_set()
@@ -81,3 +124,18 @@ class RecordDialog(ctk.CTkToplevel):
             return False
         self.destroy()
         return True
+
+class Button(ctk.CTkButton):
+    """Consistent keyboard-accessible controls with nonblocking hover."""
+    def __init__(self, master, **kwargs):
+        defaults = dict(height=36, corner_radius=6, font=('Segoe UI',13), text_color=TEXT, hover_color='#982b4c', border_spacing=10)
+        defaults.update(kwargs)
+        super().__init__(master, **defaults)
+
+class Indicator(ctk.CTkFrame):
+    WIDTHS={'readiness':184,'severity':154,'status':118}
+    def __init__(self, master, kind, text):
+        color = '#82d9b0' if text in ('Готова','Готова к выпуску','Закрыта') else '#fb9aab' if text in ('Заблокирована','Блокирующая','Критическая') else '#e9c28c' if text in ('Значительная','Незначительная','Исправлена') else '#cab2f4' if text=='В работе' else '#c0c7d9'
+        super().__init__(master,width=self.WIDTHS[kind],height=28,corner_radius=5,border_width=1,border_color=color,fg_color='transparent')
+        self.pack_propagate(False)
+        ctk.CTkLabel(self,text=text,text_color=color,font=('Segoe UI',13),height=20,fg_color='transparent').place(relx=.5,rely=.5,anchor='center')

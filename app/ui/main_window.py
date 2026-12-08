@@ -9,7 +9,7 @@ from app.services import blockers
 from app.analytics import report, make_figure
 from app.classifier import Classifier
 from app.import_export import import_json, export_bugs, export_readiness, validate_output_path
-from app.ui.widgets import BG, PANEL, ACCENT, MUTED, configure_tree, table, selection, RecordDialog
+from app.ui.widgets import BG, PANEL, ACCENT, MUTED, configure_tree, table, selection, RecordDialog, Button, Indicator, TEXT, LINE, SELECTED, NAV
 
 PAGES = {'dashboard':'Главная','versions':'Версии','bugs':'Ошибки','analytics':'Аналитика','classifier':'Классификация','exchange':'Импорт / экспорт'}
 
@@ -24,25 +24,29 @@ class MainWindow(ctk.CTk):
         self.data_dir = Path(data_dir)
         self.classifier = None
         self.title('ReleaseTracker — планирование выпуска')
-        self.geometry('1200x780')
+        self.geometry('1440x1000')
         self.minsize(1000,650)
         self.configure(fg_color=BG)
         configure_tree(self)
         self.grid_columnconfigure(1,weight=1)
         self.grid_rowconfigure(0,weight=1)
-        sidebar = ctk.CTkFrame(self, width=210, corner_radius=0, fg_color=PANEL)
+        sidebar = ctk.CTkFrame(self, width=208, corner_radius=0, fg_color=NAV)
         sidebar.grid(row=0,column=0,sticky='nsew')
         sidebar.pack_propagate(False)
-        ctk.CTkLabel(sidebar,text='ReleaseTracker',font=ctk.CTkFont(size=21,weight='bold')).pack(pady=(30,3))
-        ctk.CTkLabel(sidebar,text='Контроль готовности релиза',text_color=MUTED,font=ctk.CTkFont(size=11)).pack(pady=(0,30))
+        ctk.CTkLabel(sidebar,text='ReleaseTracker',font=ctk.CTkFont(size=17,weight='bold')).pack(pady=(30,3))
+        ctk.CTkLabel(sidebar,text='РАБОЧАЯ ОБЛАСТЬ',text_color=MUTED,font=ctk.CTkFont(size=11)).pack(pady=(0,30))
         self.nav = {}
-        for key,label in PAGES.items():
-            button = ctk.CTkButton(sidebar,text=label,anchor='w',height=40,fg_color='transparent',hover_color='#39425a',command=lambda k=key:self.show(k))
+        from PIL import Image
+        for index,(key,label) in enumerate(PAGES.items()):
+            button = Button(sidebar,text=label,anchor='w',height=36,fg_color='transparent',hover_color=SELECTED,command=lambda k=key:self.show(k))
+            icon_path=Path(__file__).parent/'assets'/f'{index}.png'
+            if icon_path.exists():
+                button.configure(image=ctk.CTkImage(Image.open(icon_path),size=(18,18)),compound='left')
             button.pack(fill='x',padx=12,pady=3)
             self.nav[key] = button
         ctk.CTkLabel(sidebar,text='Локальная база SQLite',text_color=MUTED).pack(side='bottom',pady=20)
-        self.content = ctk.CTkFrame(self,fg_color=BG,corner_radius=0)
-        self.content.grid(row=0,column=1,sticky='nsew',padx=22,pady=20)
+        self.content = ctk.CTkScrollableFrame(self,fg_color=BG,corner_radius=0,scrollbar_button_color='#60515d')
+        self.content.grid(row=0,column=1,sticky='nsew',padx=28,pady=24)
         self.show('dashboard')
 
     def show(self, page):
@@ -50,11 +54,14 @@ class MainWindow(ctk.CTk):
             child.destroy()
         self.page = page
         for key,button in self.nav.items():
-            button.configure(fg_color=ACCENT if key == page else 'transparent')
-        ctk.CTkLabel(self.content,text=PAGES[page],font=ctk.CTkFont(size=28,weight='bold'),anchor='w').pack(fill='x',pady=(0,12))
+            button.configure(fg_color=SELECTED if key == page else 'transparent')
+        ctk.CTkLabel(self.content,text='ReleaseTracker / '+PAGES[page],text_color=MUTED,font=('Segoe UI',12),anchor='w').pack(fill='x',pady=(0,28))
+        ctk.CTkLabel(self.content,text='Обзор проекта' if page=='dashboard' else PAGES[page],font=ctk.CTkFont(size=28,weight='bold'),anchor='w').pack(fill='x',pady=(0,12))
         getattr(self, 'page_'+page)()
 
     def label(self, parent, text, **kwargs):
+        kwargs.setdefault('text_color',TEXT)
+        kwargs.setdefault('font',('Segoe UI',14))
         return ctk.CTkLabel(parent, text=text, **kwargs)
 
     def toolbar(self):
@@ -63,30 +70,49 @@ class MainWindow(ctk.CTk):
         return bar
 
     def button(self, parent, text, command, **kwargs):
-        b = ctk.CTkButton(parent,text=text,command=command,fg_color=ACCENT,**kwargs)
+        b = Button(parent,text=text,command=command,fg_color=ACCENT if text in ('Добавить версию','Добавить ошибку','Построить','Классифицировать','Загрузить JSON') else PANEL,**kwargs)
         b.pack(side='left',padx=(0,8),pady=4)
         return b
 
     def page_dashboard(self):
-        versions = self.service.versions()
-        bugs = self.service.bugs()
-        open_count = sum(b['status'] != 'closed' for b in bugs)
-        blocked = sum(b['severity']=='blocker' and b['status']!='closed' for b in bugs)
-        ready_count = sum(not blockers(bugs,v['id']) for v in versions)
-        cards = ctk.CTkFrame(self.content,fg_color='transparent')
-        cards.pack(fill='x',pady=10)
-        for i,(label,value,color) in enumerate([('Версии',len(versions),'white'),('Незакрытые ошибки',open_count,'white'),('Блокирующие',blocked,'#ff9292'),('Готовы к выпуску',ready_count,'#72e4a0')]):
-            cards.grid_columnconfigure(i,weight=1)
-            frame = ctk.CTkFrame(cards,fg_color=PANEL)
-            frame.grid(row=0,column=i,sticky='nsew',padx=4)
-            self.label(frame,label,text_color=MUTED,wraplength=170).pack(pady=(12,5))
-            self.label(frame,str(value),text_color=color,font=ctk.CTkFont(size=32,weight='bold')).pack(pady=(0,12))
-        self.label(self.content,'Готовность версий',font=ctk.CTkFont(size=18,weight='bold')).pack(anchor='w',pady=(14,0))
-        tree = table(self.content,[('version','Версия',160),('state','Готовность',230),('count','Незакрытые блокирующие',190)])
-        for v in versions:
-            n = len(blockers(bugs,v['id']))
-            tree.insert('', 'end',iid=str(v['id']),values=(v['name'],'Заблокирована' if n else 'Готова к выпуску',n))
-        self.label(self.content,'Выпуск разрешён только после закрытия всех блокирующих ошибок.',text_color=MUTED,wraplength=700).pack(anchor='w')
+        versions=self.service.versions();bugs=self.service.bugs()
+        bar=self.toolbar()
+        Button(bar,text='Добавить ошибку',fg_color=ACCENT,command=lambda:self.show('bugs')).pack(side='right')
+        stats=ctk.CTkFrame(self.content,fg_color='transparent');stats.pack(fill='x',pady=(20,24))
+        values=[('Версии продукта',len(versions),TEXT),('Готовы к выпуску',sum(not blockers(bugs,v['id']) for v in versions),'#82d9b0'),('Незакрытые ошибки',sum(b['status']!='closed' for b in bugs),TEXT),('Блокирующие',sum(b['severity']=='blocker' and b['status']!='closed' for b in bugs),'#fb9aab')]
+        for i,(name,value,color) in enumerate(values):
+            stats.grid_columnconfigure(i,weight=1,uniform='stats')
+            box=ctk.CTkFrame(stats,fg_color='transparent');box.grid(row=0,column=i,sticky='ew',padx=(0,16))
+            self.label(box,name,text_color=MUTED,font=('Segoe UI',13),wraplength=170).pack(anchor='w')
+            self.label(box,str(value),font=('Segoe UI',30),text_color=color).pack(anchor='w',pady=(8,0))
+        body=ctk.CTkFrame(self.content,fg_color='transparent');body.pack(fill='both',expand=True)
+        body.grid_columnconfigure(0,weight=1);body.grid_columnconfigure(1,minsize=270)
+        work=ctk.CTkFrame(body,fg_color='transparent');work.grid(row=0,column=0,sticky='nsew',padx=(0,24))
+        detail=ctk.CTkFrame(body,fg_color='transparent',width=270);detail.grid(row=0,column=1,sticky='nsew')
+        self.label(work,'Готовность выпусков',font=('Segoe UI',16,'bold')).pack(anchor='w')
+        vt=table(work,[('version','Версия',130),('date','План выпуска',150),('state','Готовность',204)])
+        for v in versions:vt.insert('','end',iid=v['id'],values=(v['name'],v['planned_release_date'] or 'Не задан','Заблокирована' if blockers(bugs,v['id']) else 'Готова к выпуску'))
+        def show_detail(event=None):
+            for child in detail.winfo_children():child.destroy()
+            vid=selection(vt)
+            if vid is None:return
+            v=next(v for v in versions if v['id']==vid);blocking=blockers(bugs,vid)
+            self.label(detail,'ВЫБРАННАЯ ВЕРСИЯ',text_color=MUTED,font=('Segoe UI',12)).pack(anchor='w')
+            self.label(detail,v['name'],font=('Segoe UI',24,'bold')).pack(anchor='w',pady=(18,8))
+            self.label(detail,v['description'],wraplength=250).pack(anchor='w')
+            Indicator(detail,'readiness','Заблокирована' if blocking else 'Готова к выпуску').pack(anchor='w',pady=16)
+            self.label(detail,'План выпуска: '+(v['planned_release_date'] or 'Не задан'),text_color=MUTED).pack(anchor='w')
+            for bug in blocking:
+                self.label(detail,'№ '+str(bug['id'])+' · '+bug['title'],text_color='#fb9aab',wraplength=250).pack(anchor='w',pady=12)
+                Button(detail,text='Открыть ошибку',fg_color=PANEL,command=lambda b=bug:self.bug_dialog(b)).pack(anchor='w')
+        vt.bind('<<TreeviewSelect>>',show_detail)
+        if versions:vt.selection_set(str(versions[0]['id']))
+        else:
+            self.label(work,'Нет версий').pack(anchor='w');Button(work,text='Добавить версию',fg_color=ACCENT,command=self.version_dialog).pack(anchor='w')
+        self.label(work,'Ошибки проекта · '+str(len(bugs)),font=('Segoe UI',16,'bold')).pack(anchor='w',pady=(24,0))
+        bt=table(work,[('id','ID',65),('title','Название',220),('severity','Критичность',174),('status','Статус',138)])
+        for bug in bugs:bt.insert('','end',iid=bug['id'],values=(bug['id'],bug['title'],SEVERITIES[bug['severity']],STATUSES[bug['status']]))
+        bt.bind('<Double-1>',lambda event:self.bug_dialog(next(b for b in bugs if b['id']==selection(bt))))
 
     def page_versions(self):
         bar = self.toolbar()
@@ -97,7 +123,7 @@ class MainWindow(ctk.CTk):
         bugs = self.service.bugs()
         for v in self.service.versions():
             count = len(blockers(bugs,v['id']))
-            self.version_tree.insert('','end',iid=str(v['id']),values=(v['id'],v['name'],v['planned_release_date'] or '—','Заблокирована' if count else 'Готова',count))
+            self.version_tree.insert('','end',iid=str(v['id']),values=(v['id'],v['name'],v['planned_release_date'] or '—','Заблокирована' if count else 'Готова к выпуску',count))
         self.version_tree.bind('<Double-1>',lambda event:self.edit_version())
         self.release_detail = self.label(self.content,'Выберите версию для проверки.',wraplength=720,justify='left',anchor='w',text_color=MUTED)
         self.release_detail.pack(fill='x',pady=8)
@@ -139,18 +165,28 @@ class MainWindow(ctk.CTk):
         self.bug_version = ctk.CTkComboBox(filters,values=list(self.version_choices),state='readonly',width=145)
         self.bug_version.set('Все версии')
         self.bug_version.pack(side='left',padx=(0,8))
-        self.bug_severity = ctk.CTkComboBox(filters,values=['Любая критичность',*SEVERITIES.values()],state='readonly',width=150)
+        self.bug_severity = ctk.CTkComboBox(filters,values=['Любая критичность',*SEVERITIES.values()],state='readonly',width=200)
         self.bug_severity.set('Любая критичность')
         self.bug_severity.pack(side='left',padx=(0,8))
-        self.bug_status = ctk.CTkComboBox(filters,values=['Любой статус',*STATUSES.values()],state='readonly',width=130)
+        self.bug_status = ctk.CTkComboBox(filters,values=['Любой статус',*STATUSES.values()],state='readonly',width=160)
         self.bug_status.set('Любой статус')
         self.bug_status.pack(side='left',padx=(0,8))
         self.search.bind('<Return>',lambda event:self.refresh_bugs())
-        self.bug_tree = table(self.content,[('id','ID',55),('version','Версия',100),('title','Название',210),('severity','Критичность',130),('status','Статус',110),('category','Категория',120)])
+        self.bug_tree = table(self.content,[('id','ID',55),('version','Версия',100),('title','Название',210),('severity','Критичность',174),('status','Статус',138),('category','Категория',120)])
         self.bug_tree.bind('<Double-1>',lambda event:self.edit_bug())
         self.bug_detail = self.label(self.content,'Выберите ошибку для просмотра описания.',wraplength=700,justify='left',anchor='w',text_color=MUTED)
         self.bug_detail.pack(fill='x')
         self.bug_tree.bind('<<TreeviewSelect>>',lambda event:self.show_bug_detail())
+        self.button(filters,'Сбросить',self.reset_filters,width=90)
+        for combo in (self.bug_version,self.bug_severity,self.bug_status):
+            combo.configure(command=lambda value:self.refresh_bugs())
+        self.refresh_bugs()
+
+    def reset_filters(self):
+        self.search.delete(0,'end')
+        self.bug_version.set('Все версии')
+        self.bug_severity.set('Любая критичность')
+        self.bug_status.set('Любой статус')
         self.refresh_bugs()
 
     def refresh_bugs(self):
@@ -224,6 +260,15 @@ class MainWindow(ctk.CTk):
         for child in self.chart_frame.winfo_children():
             child.destroy()
         self.figure = make_figure(data)
+        self.figure.set_facecolor(BG)
+        for ax in self.figure.axes:
+            ax.set_facecolor(BG)
+            ax.tick_params(colors=MUTED)
+            ax.title.set_color(TEXT)
+            for spine in ax.spines.values():
+                spine.set_color(LINE)
+            for patch in ax.patches:
+                patch.set_facecolor('#c37791')
         self.canvas = FigureCanvasTkAgg(self.figure,master=self.chart_frame)
         self.canvas.draw()
         self.canvas.get_tk_widget().pack(fill='both',expand=True)
