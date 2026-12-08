@@ -8,7 +8,7 @@
 
 ## Проектные решения
 
-- Локальное настольное приложение: CustomTkinter + ttk.Treeview. Русскоязычный интерфейс, тёмная тема.
+- Локальное настольное приложение: CustomTkinter / Tkinter; итоговые таблицы реализованы компонентом DataTable. Русскоязычный интерфейс, тёмная тема.
 - Модули: database, repository, models, services, analytics, classifier, import_export, ui. Точка входа main.py.
 - SQLite: versions (id, name, description, created_at, planned_release_date), bugs (id, version_id, title, description, severity, status, category, created_at, closed_at). Связь один ко многим. Готовность вычисляется, не хранится.
 - Критичность: blocker, critical, major, minor. Статусы: open, in_progress, fixed, closed. Только закрытие blocker снимает его блокировку. Повторное открытие возвращает блокировку.
@@ -22,4 +22,4 @@
 
 Контрольный пример, пустая версия, обычная ошибка, незакрытая блокирующая, исправленная, но не закрытая блокирующая, повторное открытие, независимость версий, некорректный ввод, повторный импорт, откат при ошибке импорта, сохранение после перезапуска, расчёты аналитики и сравнение классификаторов.
 
-Статус: реализация завершена; документация подготовлена на этапе 10. Исходный план сохранён в истории Git. Интерфейс реализован в app/ui/main_window.py и app/ui/widgets.py, аналитика ограничена 120 месяцами. Тесты этапа 9: 54/54 на Windows.
+Статус: версия v1.0.0 завершена. Интерфейс Premium Burgundy реализован в app/ui/main_window.py, app/ui/widgets.py и app/ui/charts.py. Аналитика ограничена 120 месяцами. Итоговая проверка: 53 функциональных, 5 исходных GUI и 3 дополнительных регрессионных GUI-теста — всего 61. [GitHub Actions](https://github.com/ilyydcku/ReleaseTracker/actions/runs/48165285609).
